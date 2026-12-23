@@ -1,0 +1,6 @@
+packages: .
+
+-- The tests read zips back with this package. They only have stored files, so
+-- it can do without the libraries for bzip2 and Zstandard.
+package zip
+  flags: +disable-bzip2 +disable-zstd

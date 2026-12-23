@@ -1,5 +1,6 @@
 module Main (main) where
 
+import qualified ReadBackTests
 import qualified RecordTests
 import Test.Tasty (TestTree, defaultMain, testGroup)
 import qualified WriterTests
@@ -13,4 +14,5 @@ tests =
     "Codec.Archive.Zip.Writer"
     [ RecordTests.tests
     , WriterTests.tests
+    , ReadBackTests.tests
     ]
