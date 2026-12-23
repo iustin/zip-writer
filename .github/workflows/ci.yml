@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: '23 04 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cabal:
+    name: Cabal (${{ matrix.os }}, GHC ${{ matrix.ghc }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        # GHC 9.6 through 9.14, plus `latest` to catch upcoming releases
+        # before the list is updated.
+        ghc:
+          - '9.6'
+          - '9.8'
+          - '9.10'
+          - '9.12'
+          - '9.14'
+          - 'latest'
+        include:
+          - os: macos-latest
+            ghc: 'latest'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # digest links to the system's zlib, and finds it with pkg-config.
+      - name: Install zlib
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev pkg-config
+
+      - name: Setup Haskell
+        uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
+        with:
+          ghc-version: ${{ matrix.ghc }}
+          cabal-version: 'latest'
+
+      - name: Check package metadata
+        run: cabal check
+
+      - name: Update Hackage index
+        run: cabal update
+
+      - name: Configure
+        run: cabal configure --enable-tests --enable-coverage --ghc-options=-Werror
+
+      - name: Build library and tests
+        run: cabal build all
+
+      - name: Run tests
+        run: cabal test all --test-show-details=direct
+
+      - name: Generate coverage report
+        uses: 8c6794b6/hpc-codecov-action@f943f40733e5390825b12d72165cad991e44340c # v4.3.0
+        with:
+          target: cabal:zip-writer-test
+          excludes: Main,Paths_zip_writer
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          name: codecov-${{ matrix.os }}-${{ matrix.ghc }}
+
+      - name: Build Haddock documentation
+        run: cabal haddock all
+
+  stack:
+    name: Stack (${{ matrix.resolver }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        resolver:
+          - lts
+          - nightly
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # digest links to the system's zlib, and finds it with pkg-config.
+      - name: Install zlib
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev pkg-config
+
+      - name: Setup Stack
+        uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
+        with:
+          enable-stack: true
+          stack-version: 'latest'
+          stack-no-global: true
+
+      - name: Initialize Stack config for snapshot
+        run: stack --resolver ${{ matrix.resolver }} init --ignore-subdirs
+
+      - name: Build, test, and build Haddock
+        run: >-
+          stack build
+          --test
+          --haddock --no-haddock-deps
+          --pedantic
