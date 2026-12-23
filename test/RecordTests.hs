@@ -22,6 +22,7 @@ tests =
     "Records"
     [ dateTimeTests
     , localFileHeaderTests
+    , dataDescriptorTests
     ]
 
 --------------------------------------------------------------------------------
@@ -84,7 +85,7 @@ everyFieldIsKept =
         <*> ((,,) <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59))
 
 --------------------------------------------------------------------------------
--- Local file header
+-- Records around the data of a file
 --------------------------------------------------------------------------------
 
 localFileHeaderTests :: TestTree
@@ -110,6 +111,30 @@ localFileHeaderTests =
         BS.take 2 (BS.drop 26 (render (localFileHeader (BS.replicate 0xffff 0x61) exampleTime)))
           @?= BS.pack [0xff, 0xff]
     ]
+
+dataDescriptorTests :: TestTree
+dataDescriptorTests =
+  testGroup
+    "Data descriptor"
+    [ testCase "exact bytes" $
+        dataDescriptor exampleSums
+          `isBytes` [ [0x50, 0x4b, 0x07, 0x08] -- signature
+                    , [0x26, 0x39, 0xf4, 0xcb] -- checksum
+                    , [0x09, 0x00, 0x00, 0x00] -- compressed size
+                    , [0x09, 0x00, 0x00, 0x00] -- uncompressed size
+                    ]
+    , testCase "the largest size" $
+        dataDescriptor (DataSums 0 0xfffffffe)
+          `isBytes` [ [0x50, 0x4b, 0x07, 0x08]
+                    , [0x00, 0x00, 0x00, 0x00]
+                    , [0xfe, 0xff, 0xff, 0xff]
+                    , [0xfe, 0xff, 0xff, 0xff]
+                    ]
+    ]
+
+-- | The data "123456789", whose checksum is the usual check value of CRC-32.
+exampleSums :: DataSums
+exampleSums = DataSums 0xcbf43926 9
 
 -- | The name "a/\233" in UTF-8.
 exampleName :: BS.ByteString

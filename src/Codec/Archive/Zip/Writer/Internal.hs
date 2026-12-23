@@ -20,6 +20,8 @@ module Codec.Archive.Zip.Writer.Internal
 
     -- * Records around the data of a file
   , localFileHeader
+  , DataSums (..)
+  , dataDescriptor
   ) where
 
 import Data.Bits (shiftL, (.|.))
@@ -27,7 +29,7 @@ import qualified Data.ByteString as BS
 import Data.ByteString.Builder (Builder, byteString, word16LE, word32LE)
 import Data.Time.Calendar (fromGregorian, toGregorian)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
-import Data.Word (Word16)
+import Data.Word (Word16, Word32)
 
 -- | A date and time in the MS-DOS format (4.4.6).
 data DosDateTime = DosDateTime
@@ -79,6 +81,28 @@ localFileHeader name time =
     , word16LE (length16 name)      -- file name length
     , word16LE 0                    -- extra field length
     , byteString name               -- file name
+    ]
+
+-- | What is known about the data of a file once it has been sent.
+--
+-- The size has to be below 4,294,967,295 bytes: that value itself means that
+-- the size is in a ZIP64 field, and those are not supported for sizes.
+data DataSums = DataSums
+  { dataCrc  :: !Word32
+  , dataSize :: !Word32
+  }
+  deriving (Eq, Show)
+
+-- | The record after the data of a file (4.3.9).
+--
+-- The signature is optional in the format, but many programs expect it.
+dataDescriptor :: DataSums -> Builder
+dataDescriptor sums =
+  mconcat
+    [ word32LE 0x08074b50           -- data descriptor signature
+    , word32LE (dataCrc sums)       -- crc-32
+    , word32LE (dataSize sums)      -- compressed size
+    , word32LE (dataSize sums)      -- uncompressed size
     ]
 
 -- | The version of the format that a program needs for a plain file: 2.0
