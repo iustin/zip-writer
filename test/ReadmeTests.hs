@@ -14,6 +14,8 @@ import qualified Data.Conduit.Combinators as C
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Text (Text)
+import qualified Data.Text as T
+import Data.Text.Encoding (decodeUtf8)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
 import qualified Pipes as P
@@ -35,13 +37,16 @@ tests =
 
 examplesAreCompiled :: IO ()
 examplesAreCompiled = do
-  readme <- readFile "README.md"
-  compiled <- readFile "test/ReadmeExamples.hs"
+  readme <- readUtf8 "README.md"
+  compiled <- readUtf8 "test/ReadmeExamples.hs"
   let blocks = haskellBlocks (lines readme)
   length blocks @?= 4
   forM_ blocks $ \block ->
     assertBool ("not in test/ReadmeExamples.hs:\n" ++ block) (block `isInfixOf` compiled)
   where
+    -- readFile would depend on the locale.
+    readUtf8 path = T.unpack . decodeUtf8 <$> BS.readFile path
+
     haskellBlocks ls = case dropWhile (/= "```haskell") ls of
       []       -> []
       _ : rest -> let (block, rest') = break (== "```") rest in unlines block : haskellBlocks rest'
