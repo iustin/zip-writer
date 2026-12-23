@@ -171,6 +171,22 @@ narrower case, and differs in these points (compared with `zip-stream` 0.2.2.0):
 - **Releases:** the last release of `zip-stream` is from November 2022. I intend
   to keep this package up to date with new GHC versions.
 
+## AI involvement
+
+Practically all the code in this repository is written by AI. The API design
+direction came from me, the technical (zip file) design from Claude, and the
+final design was reviewed by Gemini.
+
+The implementation is always reviewed by a different model family (Claude vs.
+Gemini, not Claude Opus vs. Claude Fable). Once the core was done, two
+higher-tier models, one from Claude and one from Gemini, also reviewed it. I
+have reviewed the core of the algorithm, but not the exact zip encoding details.
+The extensive tests, and cross-checking with other zip tools, are there to catch
+mistakes in the zip encoding.
+
+Whether delegating the whole implementation to AI is a good idea or not is left
+for the reader to decide.
+
 ## Building and testing
 
 ```sh
