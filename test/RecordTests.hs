@@ -24,6 +24,7 @@ tests =
     , localFileHeaderTests
     , dataDescriptorTests
     , centralFileHeaderTests
+    , zip64EndTests
     ]
 
 --------------------------------------------------------------------------------
@@ -191,6 +192,41 @@ centralFileHeaderTests =
       , [0x61, 0x2f, 0xc3, 0xa9] -- name
       ]
         ++ extra
+
+zip64EndTests :: TestTree
+zip64EndTests =
+  testGroup
+    "ZIP64 end of the directory"
+    [ testCase "exact bytes of the record" $
+        zip64EndRecord exampleDirectory
+          `isBytes` [ [0x50, 0x4b, 0x06, 0x06]                         -- signature
+                    , [0x2c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00] -- size of the rest
+                    , [0x2d, 0x00]                                     -- made by: MS-DOS, version 4.5
+                    , [0x2d, 0x00]                                     -- version needed: 4.5
+                    , [0x00, 0x00, 0x00, 0x00]                         -- this disk
+                    , [0x00, 0x00, 0x00, 0x00]                         -- disk of the directory
+                    , [0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00] -- entries on this disk
+                    , [0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00] -- entries
+                    , [0x10, 0x32, 0x54, 0x76, 0x08, 0x00, 0x00, 0x00] -- size
+                    , [0x01, 0x00, 0x00, 0x00, 0xab, 0x00, 0x00, 0x00] -- position
+                    ]
+    , testCase "exact bytes of the locator" $
+        zip64EndLocator exampleDirectory
+          `isBytes` [ [0x50, 0x4b, 0x06, 0x07]                         -- signature
+                    , [0x00, 0x00, 0x00, 0x00]                         -- disk of the record
+                    , [0x11, 0x32, 0x54, 0x76, 0xb3, 0x00, 0x00, 0x00] -- position of the record
+                    , [0x01, 0x00, 0x00, 0x00]                         -- number of disks
+                    ]
+    ]
+
+-- | A directory where every number is different.
+exampleDirectory :: Directory
+exampleDirectory =
+  Directory
+    { directoryEntries = 0x12345678
+    , directorySize = 0x0876543210
+    , directoryOffset = 0xab00000001
+    }
 
 --------------------------------------------------------------------------------
 -- Examples and helpers

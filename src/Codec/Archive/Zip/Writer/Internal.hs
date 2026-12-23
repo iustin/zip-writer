@@ -25,6 +25,9 @@ module Codec.Archive.Zip.Writer.Internal
 
     -- * The directory at the end
   , centralFileHeader
+  , Directory (..)
+  , zip64EndRecord
+  , zip64EndLocator
   ) where
 
 import Data.Bits (shiftL, (.|.))
@@ -149,6 +152,46 @@ zip64Offset offset =
     , word16LE 8                    -- size of this "extra" block
     , word64LE offset               -- relative header offset
     ]
+
+-- | The directory as a whole: all its 'centralFileHeader's.
+data Directory = Directory
+  { directoryEntries :: !Word64
+    -- ^ How many files it has.
+  , directorySize    :: !Word64
+    -- ^ Its size in bytes.
+  , directoryOffset  :: !Word64
+    -- ^ The position where it starts.
+  }
+  deriving (Eq, Show)
+
+-- | The ZIP64 record after the directory (4.3.14).
+zip64EndRecord :: Directory -> Builder
+zip64EndRecord directory =
+  mconcat
+    [ word32LE 0x06064b50                    -- zip64 end of central dir signature
+    , word64LE 44                            -- size of the rest of this record
+    , word16LE versionMadeBy                 -- version made by
+    , word16LE versionZip64                  -- version needed to extract
+    , word32LE 0                             -- number of this disk
+    , word32LE 0                             -- disk where the directory starts
+    , word64LE (directoryEntries directory)  -- number of entries on this disk
+    , word64LE (directoryEntries directory)  -- number of entries
+    , word64LE (directorySize directory)     -- size of the central directory
+    , word64LE (directoryOffset directory)   -- offset of the central directory
+    ]
+
+-- | The record that says where the 'zip64EndRecord' is: right after the
+-- directory (4.3.15).
+zip64EndLocator :: Directory -> Builder
+zip64EndLocator directory =
+  mconcat
+    [ word32LE 0x07064b50                    -- zip64 end of central dir locator signature
+    , word32LE 0                             -- disk of the zip64 end record
+    , word64LE position                      -- offset of the zip64 end record
+    , word32LE 1                             -- total number of disks
+    ]
+  where
+    position = directoryOffset directory + directorySize directory
 
 -- | The system is MS-DOS (0, the upper byte), so that no file permissions are
 -- implied. The version is 4.5, which has the newest feature in use, ZIP64
