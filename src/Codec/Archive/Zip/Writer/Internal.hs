@@ -28,6 +28,8 @@ module Codec.Archive.Zip.Writer.Internal
   , Directory (..)
   , zip64EndRecord
   , zip64EndLocator
+  , endRecord
+  , endOfDirectory
   ) where
 
 import Data.Bits (shiftL, (.|.))
@@ -193,6 +195,35 @@ zip64EndLocator directory =
   where
     position = directoryOffset directory + directorySize directory
 
+-- | The last record of every zip file (4.3.16). A number that does not fit
+-- becomes the largest value of its field, which means "see the ZIP64 record".
+endRecord :: Directory -> Builder
+endRecord directory =
+  mconcat
+    [ word32LE 0x06054b50                    -- end of central dir signature
+    , word16LE 0                             -- number of this disk
+    , word16LE 0                             -- disk where the directory starts
+    , word16LE entries                       -- number of entries on this disk
+    , word16LE entries                       -- number of entries
+    , word32LE (limit32 (directorySize directory))   -- size of the central directory
+    , word32LE (limit32 (directoryOffset directory)) -- offset of the central directory
+    , word16LE 0                             -- .ZIP file comment length
+    ]
+  where
+    entries = limit16 (directoryEntries directory)
+
+-- | Everything that follows the directory: the ZIP64 records if one of the
+-- numbers needs them, and the 'endRecord'.
+endOfDirectory :: Directory -> Builder
+endOfDirectory directory
+  | needsZip64 = zip64EndRecord directory <> zip64EndLocator directory <> endRecord directory
+  | otherwise  = endRecord directory
+  where
+    needsZip64 =
+      exceeds16 (directoryEntries directory)
+        || exceeds32 (directorySize directory)
+        || exceeds32 (directoryOffset directory)
+
 -- | The system is MS-DOS (0, the upper byte), so that no file permissions are
 -- implied. The version is 4.5, which has the newest feature in use, ZIP64
 -- (4.4.2).
@@ -203,10 +234,18 @@ versionMadeBy = 0x0000 .|. versionZip64
 versionZip64 :: Word16
 versionZip64 = 45
 
--- | Whether a value has to go into a ZIP64 field instead of a 32-bit one. The
--- largest 32-bit value counts as well, because it means "see the ZIP64 field".
+-- | Whether a value has to go into a ZIP64 field instead of a 16-bit one. The
+-- largest 16-bit value counts as well, because it means "see the ZIP64 field".
+exceeds16 :: Word64 -> Bool
+exceeds16 = (>= 0xffff)
+
+-- | The same for a 32-bit field.
 exceeds32 :: Word64 -> Bool
 exceeds32 = (>= 0xffffffff)
+
+-- | The value for a 16-bit field, or the largest one if it does not fit.
+limit16 :: Word64 -> Word16
+limit16 = fromIntegral . min 0xffff
 
 -- | The value for a 32-bit field, or the largest one if it does not fit.
 limit32 :: Word64 -> Word32

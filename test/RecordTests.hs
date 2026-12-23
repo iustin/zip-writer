@@ -25,6 +25,8 @@ tests =
     , dataDescriptorTests
     , centralFileHeaderTests
     , zip64EndTests
+    , endRecordTests
+    , endOfDirectoryTests
     ]
 
 --------------------------------------------------------------------------------
@@ -218,6 +220,55 @@ zip64EndTests =
                     , [0x01, 0x00, 0x00, 0x00]                         -- number of disks
                     ]
     ]
+
+endRecordTests :: TestTree
+endRecordTests =
+  testGroup
+    "End of the directory"
+    [ testCase "exact bytes" $
+        endRecord (Directory 0x1234 0x89abcdef 0x76543210)
+          `isBytes` expected [0x34, 0x12] [0xef, 0xcd, 0xab, 0x89] [0x10, 0x32, 0x54, 0x76]
+    , testCase "an empty zip" $
+        endRecord (Directory 0 0 0)
+          `isBytes` expected [0x00, 0x00] [0x00, 0x00, 0x00, 0x00] [0x00, 0x00, 0x00, 0x00]
+    , testCase "numbers that do not fit become the largest value" $
+        endRecord (Directory 0x10000 0x100000000 0x100000000)
+          `isBytes` expected [0xff, 0xff] [0xff, 0xff, 0xff, 0xff] [0xff, 0xff, 0xff, 0xff]
+    ]
+  where
+    expected entries size offset =
+      [ [0x50, 0x4b, 0x05, 0x06] -- signature
+      , [0x00, 0x00]             -- this disk
+      , [0x00, 0x00]             -- disk of the directory
+      , entries                  -- entries on this disk
+      , entries                  -- entries
+      , size                     -- size
+      , offset                   -- position
+      , [0x00, 0x00]             -- comment length
+      ]
+
+-- | When the ZIP64 records are written: from the largest value of a field on,
+-- not above it.
+endOfDirectoryTests :: TestTree
+endOfDirectoryTests =
+  testGroup
+    "Limits of the directory"
+    [ testCase "every number just below its limit" $ withoutZip64 (Directory 0xfffe 0xfffffffe 0xfffffffe)
+    , testCase "65,535 files" $ withZip64 (Directory 0xffff 0 0)
+    , testCase "65,536 files" $ withZip64 (Directory 0x10000 0 0)
+    , testCase "a directory of 4 GB" $ withZip64 (Directory 0 0xffffffff 0)
+    , testCase "a directory that starts at 4 GB" $ withZip64 (Directory 0 0 0xffffffff)
+    ]
+  where
+    withoutZip64 directory =
+      render (endOfDirectory directory) @?= render (endRecord directory)
+    withZip64 directory =
+      render (endOfDirectory directory)
+        @?= BS.concat
+          [ render (zip64EndRecord directory)
+          , render (zip64EndLocator directory)
+          , render (endRecord directory)
+          ]
 
 -- | A directory where every number is different.
 exampleDirectory :: Directory
