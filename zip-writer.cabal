@@ -75,3 +75,17 @@ test-suite zip-writer-test
                   , zip >= 2.0
                   , zip-writer
   default-language: Haskell2010
+
+-- -T makes the numbers about memory available.
+test-suite zip-writer-memory
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Memory.hs
+  ghc-options:      "-with-rtsopts=-T"
+  build-depends:    base >= 4.18 && < 5
+                  , bytestring >= 0.11
+                  , text >= 2.0
+                  , time >= 1.12
+                  , zip-writer
+  default-language: Haskell2010
