@@ -77,7 +77,7 @@ jobs:
         uses: 8c6794b6/hpc-codecov-action@f943f40733e5390825b12d72165cad991e44340c # v4.3.0
         with:
           target: cabal:zip-writer-test
-          excludes: Main,Paths_zip_writer
+          excludes: Main,ReadBackTests,ReadmeExamples,ReadmeTests,RecordTests,WriterTests,Paths_zip_writer
 
       - name: Upload coverage report
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -105,11 +105,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # digest links to the system's zlib, and finds it with pkg-config.
-      - name: Install zlib
+      # digest links to the system's zlib, and finds it with pkg-config. The
+      # tests use zip, which links to bzip2 here; for Cabal, cabal.project
+      # turns that off.
+      - name: Install zlib and bzip2
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev pkg-config
+          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev libbz2-dev pkg-config
 
       - name: Setup Stack
         uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
@@ -118,8 +120,24 @@ jobs:
           stack-version: 'latest'
           stack-no-global: true
 
-      - name: Initialize Stack config for snapshot
-        run: stack --resolver ${{ matrix.resolver }} init --ignore-subdirs
+      - name: Initialize Stack config for LTS
+        if: matrix.resolver == 'lts'
+        run: stack --resolver lts init --ignore-subdirs
+
+      # These test dependencies are not in nightly at the moment, and
+      # `stack init` refuses to work without them.
+      - name: Write Stack config for nightly
+        if: matrix.resolver == 'nightly'
+        run: |
+          cat > stack.yaml <<EOF
+          snapshot: nightly-2026-12-22
+          packages:
+            - .
+          extra-deps:
+            - pipes-safe-2.3.5
+            - zip-2.4.0
+          EOF
+          stack config set snapshot nightly
 
       - name: Build, test, and build Haddock
         run: >-
