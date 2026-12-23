@@ -30,6 +30,6 @@ lint:
 clean:
 	cabal clean
 	rm -rf dist
-	rm -f report.html
+	rm -f report.html cabal.project.local
 
 .PHONY: build int-docs haddock configure test dist lint clean
