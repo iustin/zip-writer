@@ -149,7 +149,8 @@ sizeLimitTests =
     block = BS.replicate 0x100000 7
 
     -- Writes a file of this size, and counts the bytes of its data that are
-    -- sent. The records are left out: they are shorter than any piece here.
+    -- sent. The records are left out: they are shorter than any piece here. A
+    -- file that is too large has another one after it, which must not be read.
     countData :: Int64 -> IO (Int64, Either ZipError ())
     countData total = do
       count <- newIORef 0
@@ -161,7 +162,7 @@ sizeLimitTests =
           send piece
             | BS.length piece < 1000 = return ()
             | otherwise              = modifyIORef' count (+ fromIntegral (BS.length piece))
-      result <- writeZip send [entry "big" time next total]
+      result <- writeZip send (entry "big" time next total : [untouchable | total >= 0xffffffff])
       sent <- readIORef count
       return (sent, result)
 
