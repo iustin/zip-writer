@@ -8,7 +8,7 @@ import qualified Data.ByteString as BS
 import Data.ByteString.Builder (Builder, toLazyByteString)
 import qualified Data.ByteString.Lazy as LBS
 import Data.Fixed (Pico)
-import Data.Time.Calendar (fromGregorian)
+import Data.Time.Calendar (fromGregorian, gregorianMonthLength)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
 import Data.Word (Word8)
 import Test.QuickCheck (Gen, Property, choose, forAll, (===))
@@ -81,12 +81,12 @@ everyFieldIsKept =
       === (year, month, day, hour, minute, second - second `mod` 2)
   where
     valid :: Gen (Int, Int, Int, (Int, Int, Int))
-    valid =
-      (,,,)
-        <$> choose (1980, 2107)
-        <*> choose (1, 12)
-        <*> choose (1, 28)
-        <*> ((,,) <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59))
+    valid = do
+      year <- choose (1980, 2107)
+      month <- choose (1, 12)
+      day <- choose (1, gregorianMonthLength (toInteger year) month)
+      time <- (,,) <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59)
+      return (year, month, day, time)
 
 --------------------------------------------------------------------------------
 -- Records around the data of a file
@@ -111,9 +111,10 @@ localFileHeaderTests =
                     , [0x00, 0x00]             -- extra field length
                     , [0x61, 0x2f, 0xc3, 0xa9] -- name
                     ]
-    , testCase "the longest name" $
-        BS.take 2 (BS.drop 26 (render (localFileHeader (BS.replicate 0xffff 0x61) exampleTime)))
-          @?= BS.pack [0xff, 0xff]
+    , testCase "the longest name" $ do
+        let header = render (localFileHeader (BS.replicate 0xffff 0x61) exampleTime)
+        BS.take 2 (BS.drop 26 header) @?= BS.pack [0xff, 0xff]
+        BS.length header @?= 30 + 0xffff
     ]
 
 dataDescriptorTests :: TestTree
@@ -207,8 +208,8 @@ zip64EndTests =
                     , [0x2d, 0x00]                                     -- version needed: 4.5
                     , [0x00, 0x00, 0x00, 0x00]                         -- this disk
                     , [0x00, 0x00, 0x00, 0x00]                         -- disk of the directory
-                    , [0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00] -- entries on this disk
-                    , [0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00] -- entries
+                    , [0x78, 0x56, 0x34, 0x12, 0xcd, 0x00, 0x00, 0x00] -- entries on this disk
+                    , [0x78, 0x56, 0x34, 0x12, 0xcd, 0x00, 0x00, 0x00] -- entries
                     , [0x10, 0x32, 0x54, 0x76, 0x08, 0x00, 0x00, 0x00] -- size
                     , [0x01, 0x00, 0x00, 0x00, 0xab, 0x00, 0x00, 0x00] -- position
                     ]
@@ -274,7 +275,7 @@ endOfDirectoryTests =
 exampleDirectory :: Directory
 exampleDirectory =
   Directory
-    { directoryEntries = 0x12345678
+    { directoryEntries = 0xcd12345678
     , directorySize = 0x0876543210
     , directoryOffset = 0xab00000001
     }
