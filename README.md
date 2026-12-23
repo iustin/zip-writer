@@ -200,6 +200,14 @@ cabal test all --enable-tests --test-show-details=direct
 cabal haddock all
 ```
 
+The tests can also open zips with `unzip`, 7-Zip, `bsdtar` and Python, if these
+are installed. The second command needs over 4 GB for temporary files:
+
+```sh
+make test-external
+make test-external-large
+```
+
 The checksum comes from the [`digest`](https://hackage.haskell.org/package/digest)
 package, which needs the zlib C library and its headers (`zlib1g-dev` on Debian
 and Ubuntu).

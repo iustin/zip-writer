@@ -32,6 +32,11 @@ source-repository head
   type:             git
   location:         https://github.com/iustin/zip-writer.git
 
+flag external-tests
+  description:      Test the zips with unzip, 7-Zip, bsdtar and Python, which have to be installed
+  manual:           True
+  default:          False
+
 common warnings
   ghc-options:
     -Wall
@@ -100,3 +105,24 @@ test-suite zip-writer-memory
                   , time >= 1.12
                   , zip-writer
   default-language: Haskell2010
+
+test-suite zip-writer-external
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          External.hs
+  ghc-options:      -threaded "-with-rtsopts=-N"
+  default-language: Haskell2010
+  if flag(external-tests)
+    build-depends:  base >= 4.18 && < 5
+                  , bytestring >= 0.11
+                  , directory >= 1.3
+                  , filepath >= 1.4
+                  , process >= 1.6
+                  , tasty >= 1.4
+                  , tasty-hunit >= 0.10
+                  , text >= 2.0
+                  , time >= 1.12
+                  , zip-writer
+  else
+    buildable:      False
