@@ -133,16 +133,26 @@ sizeLimitTests =
   testGroup
     "Size of a file"
     [ testCase "4,294,967,294 bytes are accepted" $ do
-        (sent, _, result) <- countData 0xfffffffe
+        (sent, _, result) <- countData 0xfffffffe []
         result @?= Right ()
         sent @?= 0xfffffffe
+    , testCase "a file after them starts beyond 4 GB" $ do
+        (_, after, result) <- countData 0xfffffffe [pieces "next" []]
+        result @?= Right ()
+        let start = 33 + 0xfffffffe + 16
+            directory = start + 34 + 16
+            -- The checksum of the large file does not matter for the size.
+            large = record (centralFileHeader "big" dosTimes (DataSums 0 0) 0)
+            small = record (centralFileHeader "next" dosTimes (DataSums 0 0) start)
+            end = small <> record (endOfDirectory (Directory 2 (size (large <> small)) directory))
+        LBS.takeEnd (LBS.length end) (LBS.fromStrict (last after)) @?= end
     , testCase "4,294,967,295 bytes are refused, before the last piece" $ do
-        (sent, after, result) <- countData 0xffffffff
+        (sent, after, result) <- countData 0xffffffff [untouchable]
         result @?= Left (EntryTooLarge "big")
         sent @?= 0xffffffff - 0xffffffff `mod` fromIntegral (BS.length block)
         after @?= []
     , testCase "an endless file is refused at the limit" $ do
-        (sent, after, result) <- countData maxBound
+        (sent, after, result) <- countData maxBound [untouchable]
         result @?= Left (EntryTooLarge "big")
         sent @?= 0x100000000 - fromIntegral (BS.length block)
         after @?= []
@@ -152,10 +162,10 @@ sizeLimitTests =
 
     -- Writes a file of this size. The result has the number of bytes of its
     -- data that were sent, and the pieces sent after them. The records are
-    -- shorter than any piece of the data here. A file that is too large has
-    -- another one after it, which must not be read.
-    countData :: Int64 -> IO (Int64, [BS.ByteString], Either ZipError ())
-    countData total = do
+    -- shorter than any piece of the data here. The other entries follow the
+    -- file.
+    countData :: Int64 -> [Entry IO] -> IO (Int64, [BS.ByteString], Either ZipError ())
+    countData total others = do
       count <- newIORef 0
       after <- newIORef []
       let next left
@@ -168,7 +178,7 @@ sizeLimitTests =
             | otherwise = do
                 modifyIORef' count (+ fromIntegral (BS.length piece))
                 modifyIORef' after (const [])
-      result <- writeZip send (entry "big" time next total : [untouchable | total >= 0xffffffff])
+      result <- writeZip send (entry "big" time next total : others)
       (,,) <$> readIORef count <*> (reverse <$> readIORef after) <*> pure result
 
 --------------------------------------------------------------------------------
