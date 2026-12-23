@@ -19,7 +19,8 @@ maintainer:         Iustin Pop <iustin@k1024.org>
 copyright:          (c) 2026 Iustin Pop
 category:           Codec
 build-type:         Simple
-extra-doc-files:    CHANGES.md
+extra-doc-files:    README.md
+                    CHANGES.md
 
 tested-with:        GHC == 9.6
                   , GHC == 9.8
