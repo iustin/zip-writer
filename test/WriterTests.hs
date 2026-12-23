@@ -66,6 +66,7 @@ outputTests =
         let count = 3000
         (sent, _) <- run [pieces (T.pack (show i)) [] | i <- [1 .. count :: Int]]
         let blocks = drop (2 * count) sent
+        assertBool "no blocks" (not (null blocks))
         assertBool "a block is over 32 KB" (all ((<= 32768) . BS.length) blocks)
         assertBool ("too many blocks: " ++ show (length blocks)) (length blocks <= 6)
     , testCase "an entry is read only when its turn comes" $ do
@@ -94,11 +95,11 @@ errorTests :: TestTree
 errorTests =
   testGroup
     "Errors"
-    [ testCase "an empty name" $ stopsAt (pieces "" ["x"]) EmptyName
+    [ testCase "an empty name" $ stopsAt (unreadable "") EmptyName
     , testCase "a name of 65,536 bytes" $ do
         -- The limit is for the bytes in UTF-8, not for the characters.
         let name = T.replicate 32768 "\233"
-        stopsAt (pieces name ["x"]) (NameTooLong name)
+        stopsAt (unreadable name) (NameTooLong name)
     , testCase "a name of 65,535 bytes" $ do
         let name = T.replicate 32767 "\233" <> "a"
         (sent, result) <- run [pieces name []]
@@ -116,7 +117,7 @@ errorTests =
     ]
 
 -- | The entry stops the zip before any byte of its own. The entry before it is
--- complete, the one after it is not read, and there is no directory.
+-- complete, neither it nor the one after it is read, and there is no directory.
 stopsAt :: Entry IO -> ZipError -> Assertion
 stopsAt bad expected = do
   (sent, result) <- run [pieces "a" ["x"], bad, untouchable]
@@ -202,7 +203,11 @@ pieces name = entry name time next
 
 -- | An entry that must not be read.
 untouchable :: Entry IO
-untouchable = entry "untouchable" time (\() -> throwIO (ErrorCall "read after an error")) ()
+untouchable = unreadable "untouchable"
+
+-- | The same with this name.
+unreadable :: Text -> Entry IO
+unreadable name = entry name time (\() -> throwIO (ErrorCall "read by mistake")) ()
 
 time :: LocalTime
 time = LocalTime (fromGregorian 2026 12 23) (TimeOfDay 3 24 10)
