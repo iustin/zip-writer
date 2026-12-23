@@ -20,7 +20,7 @@ import System.Mem (performMajorGC)
 main :: IO ()
 main = do
   large <- check "one file of 1 GB" 1000000 largeFile
-  small <- check "100,000 small files" (100000 * 200) smallFiles
+  small <- check "100,000 small files" (100000 * 165) smallFiles
   unless (large && small) exitFailure
 
 -- | Runs an action that measures now and then, and compares the most memory in
@@ -43,7 +43,7 @@ liveBytes = performMajorGC >> gcdetails_live_bytes . gc <$> getRTSStats
 
 -- | Every piece is new, so memory grows if the writer keeps any of them.
 largeFile :: IO () -> IO ()
-largeFile measureNow = write [entry "large" time next (0 :: Int)]
+largeFile measureNow = write (\ !_ -> return ()) [entry "large" time next (0 :: Int)]
   where
     count = 32768
     next n
@@ -53,18 +53,22 @@ largeFile measureNow = write [entry "large" time next (0 :: Int)]
           let !piece = BS.replicate 32768 (fromIntegral n)
           return (Just (piece, n + 1))
 
--- | Memory grows with the number of files, up to the last one.
+-- | Memory grows with the number of files, up to the last one. It must not grow
+-- further while the directory is sent, which is the only thing here that has
+-- large pieces.
 smallFiles :: IO () -> IO ()
-smallFiles measureNow = write [entry (T.pack ("folder/file" ++ show n)) time (next n) True | n <- [1 .. count]]
+smallFiles measureNow =
+  write send [entry (T.pack ("folder/file" ++ show n)) time (next n) True | n <- [1 .. count]]
   where
+    send piece = when (BS.length piece > 1000) measureNow
     count = 100000 :: Int
     next _ False = return Nothing
     next n True = do
       when (n == count) measureNow
       return (Just ("x", False))
 
-write :: [Entry IO] -> IO ()
-write entries = writeZip (\ !_ -> return ()) entries >>= either (fail . show) return
+write :: (BS.ByteString -> IO ()) -> [Entry IO] -> IO ()
+write send entries = writeZip send entries >>= either (fail . show) return
 
 time :: LocalTime
 time = LocalTime (fromGregorian 2026 12 23) (TimeOfDay 3 24 10)
