@@ -38,7 +38,9 @@
 -- * Files are stored without compression.
 -- * A single file has to be smaller than 4,294,967,295 bytes (4 GB). The zip as
 --   a whole can be larger, and can have any number of files.
--- * One small record per file is kept in memory until the end.
+-- * One small record per file is kept in memory until the end. The data is not
+--   kept, unless the monad does that itself: the lazy @Writer@ and @State@
+--   monads can hold on to a large part of it.
 -- * The checksum and the size of a file are written after its data. Some
 --   programs that read a zip from front to back refuse that, such as Java's
 --   @ZipInputStream@.
