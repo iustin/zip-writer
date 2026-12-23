@@ -20,6 +20,25 @@ import Data.Word (Word32)
 import System.Directory (getTemporaryDirectory, removeFile)
 import System.IO (Handle, hClose, openBinaryTempFile)
 import Test.QuickCheck
+  ( Gen
+  , Property
+  , arbitrary
+  , arbitraryUnicodeChar
+  , choose
+  , counterexample
+  , elements
+  , forAllShrink
+  , frequency
+  , ioProperty
+  , listOf
+  , listOf1
+  , oneof
+  , resize
+  , shrinkList
+  , suchThat
+  , vectorOf
+  , (.&&.)
+  )
 import Test.Tasty (TestTree)
 import Test.Tasty.QuickCheck (testProperty)
 
