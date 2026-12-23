@@ -84,7 +84,7 @@ zipStream = writeZip S.yield >=> either (lift . throwM) return
 pipesEntry :: PS.MonadSafe m => Text -> LocalTime -> FilePath -> Entry (P.Producer o m)
 pipesEntry name time path =
   entry name time (lift . fmap (either (const Nothing) Just) . P.next)
-    (PS.withFile path ReadMode PB.fromHandle)
+    (PS.withBinaryFile path ReadMode PB.fromHandle)
 
 -- | The zip as a producer; errors become exceptions.
 zipProducer :: MonadThrow m => [Entry (P.Producer ByteString m)] -> P.Producer ByteString m ()
