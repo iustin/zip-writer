@@ -50,8 +50,9 @@ import Codec.Archive.Zip.Writer.Internal
 import Control.Exception (Exception)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
-import Data.ByteString.Builder (Builder, byteString, toLazyByteString)
+import Data.ByteString.Builder (Builder, shortByteString, toLazyByteString)
 import qualified Data.ByteString.Lazy as LBS
+import Data.ByteString.Short (ShortByteString, toShort)
 import Data.Digest.CRC32 (crc32Update)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -97,7 +98,10 @@ data ZipError
 instance Exception ZipError
 
 -- | The directory so far: its numbers, and its records with the last one first.
-data Records = Records !Directory [ByteString]
+--
+-- The records are kept until the end. A 'ShortByteString' takes less memory for
+-- that, because the garbage collector can move it.
+data Records = Records !Directory [ShortByteString]
 
 -- | Writes a zip file. Each entry is read only when its turn comes.
 --
@@ -114,7 +118,7 @@ writeZip send = go (Records (Directory 0 0 0) [])
     go (Records directory records) [] = do
       -- One lazy string, so that the many small records leave in large blocks.
       mapM_ send . LBS.toChunks . toLazyByteString $
-        foldMap byteString (reverse records) <> endOfDirectory directory
+        foldMap shortByteString (reverse records) <> endOfDirectory directory
       return (Right ())
     go records (Entry name time next start : rest)
       | T.null name                = return (Left EmptyName)
@@ -139,9 +143,10 @@ writeZip send = go (Records (Directory 0 0 0) [])
 -- started without it, and moves the directory behind the file.
 addRecord :: (Word64 -> Builder) -> Word64 -> Records -> Records
 addRecord record written (Records (Directory entries bytes offset) records) =
-  Records (Directory (entries + 1) (bytes + size new) (offset + written)) (new : records)
+  Records (Directory (entries + 1) (bytes + size new) (offset + written)) (short : records)
   where
-    !new = render (record offset)
+    new = render (record offset)
+    !short = toShort new
 
 -- | Sends the data of an entry. The result is 'Nothing' if there is too much of
 -- it; the piece that reaches the limit is not sent.
