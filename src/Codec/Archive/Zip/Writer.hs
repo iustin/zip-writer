@@ -81,7 +81,7 @@ data Entry m = forall s. Entry Text LocalTime (s -> m (Maybe (ByteString, s))) s
 --
 -- The time is rounded down to an even second. A time before 1980 becomes the
 -- start of 1980, and one after 2107 the end of 2107, because the format has no
--- others.
+-- others. A leap second (23:59:60) is stored as second 58.
 --
 -- Pieces of the data can have any size, and are sent as they are. Empty ones
 -- are skipped.

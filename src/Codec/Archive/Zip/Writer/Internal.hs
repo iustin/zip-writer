@@ -246,7 +246,8 @@ versionZip64 = 45
 exceeds16 :: Word64 -> Bool
 exceeds16 = (>= 0xffff)
 
--- | The same for a 32-bit field.
+-- | Whether a value has to go into a ZIP64 field instead of a 32-bit one. The
+-- largest 32-bit value counts as well, because it means "see the ZIP64 field".
 exceeds32 :: Word64 -> Bool
 exceeds32 = (>= 0xffffffff)
 
@@ -258,8 +259,9 @@ limit16 = fromIntegral . min 0xffff
 limit32 :: Word64 -> Word32
 limit32 = fromIntegral . min 0xffffffff
 
--- | The version of the format that a program needs for a plain file: 2.0
--- (4.4.3).
+-- | The version of the format that a program needs for a plain file: 2.0. The
+-- specification has 1.0 as the default (4.4.3.2), but 2.0 is usual, and every
+-- program knows it.
 versionBasic :: Word16
 versionBasic = 20
 
