@@ -54,7 +54,7 @@ data DosDateTime = DosDateTime
 -- The format has the years 1980 to 2107. A time outside them becomes the first
 -- or the last valid one. A leap second (23:59:60) is stored as second 58,
 -- because some programs reject second 60. An hour, minute or second that does
--- not exist, which 'TimeOfDay' allows, also becomes the nearest valid one.
+-- not exist, which t'TimeOfDay' allows, also becomes the nearest valid one.
 dosDateTime :: LocalTime -> DosDateTime
 dosDateTime time =
   DosDateTime
