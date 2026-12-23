@@ -93,9 +93,11 @@ is too small for a package of its own; copy the one you need.
 | `io-streams`          | `yield`              | a plain file handle                        |
 | WAI, without a library| its sending function | a plain file handle                        |
 
-These examples are compiled and run by the tests. For
+These examples are compiled and run by the tests, and
+[`test/ReadmeExamples.hs`](test/ReadmeExamples.hs) has the imports they need. For
 [`conduit`](https://hackage.haskell.org/package/conduit), with `C` for
-`Data.Conduit`:
+`Data.Conduit`, `unconsM` from `Data.Conduit.List`, and `sourceFile` from
+`Data.Conduit.Combinators`:
 
 ```haskell
 conduitEntry :: MonadResource m => Text -> LocalTime -> FilePath -> Entry (ConduitT i o m)
