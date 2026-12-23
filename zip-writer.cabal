@@ -46,6 +46,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Codec.Archive.Zip.Writer
+                  , Codec.Archive.Zip.Writer.Internal
   build-depends:    base >= 4.18 && < 5
                   , bytestring >= 0.11 && < 0.13
                   , digest >= 0.0.2 && < 0.1
@@ -58,7 +59,12 @@ test-suite zip-writer-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  other-modules:    RecordTests
   build-depends:    base >= 4.18 && < 5
+                  , QuickCheck >= 2.14
                   , tasty >= 1.4
+                  , tasty-hunit >= 0.10
+                  , tasty-quickcheck >= 0.10
+                  , time >= 1.12
                   , zip-writer
   default-language: Haskell2010

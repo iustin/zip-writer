@@ -1,0 +1,79 @@
+-- | Tests for the records of the format: their exact bytes, written out by hand
+-- from the specification.
+module RecordTests (tests) where
+
+import Codec.Archive.Zip.Writer.Internal
+import Data.Bits (shiftR, (.&.))
+import Data.Fixed (Pico)
+import Data.Time.Calendar (fromGregorian)
+import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
+import Test.QuickCheck (Gen, Property, choose, forAll, (===))
+import Test.Tasty (TestTree, testGroup)
+import Test.Tasty.HUnit (testCase, (@?=))
+import Test.Tasty.QuickCheck (testProperty)
+
+tests :: TestTree
+tests =
+  testGroup
+    "Records"
+    [ dateTimeTests
+    ]
+
+--------------------------------------------------------------------------------
+-- Date and time
+--------------------------------------------------------------------------------
+
+dateTimeTests :: TestTree
+dateTimeTests =
+  testGroup
+    "Date and time"
+    [ testCase "exact bits" $
+        dosDateTime (at 2026 12 23 3 24 10) @?= DosDateTime 0x1b05 0x5d97
+    , testCase "an odd second is rounded down" $
+        fields (at 2026 12 23 3 24 11.999) @?= (2026, 12, 23, 3, 24, 10)
+    , testCase "a leap second becomes second 58" $
+        fields (at 2016 12 31 23 59 60.5) @?= (2016, 12, 31, 23, 59, 58)
+    , testCase "the first valid time" $
+        dosDateTime (at 1980 1 1 0 0 0) @?= DosDateTime 0x0000 0x0021
+    , testCase "a time before 1980 becomes the first valid one" $
+        fields (at 1979 12 31 13 14 16) @?= (1980, 1, 1, 0, 0, 0)
+    , testCase "the last valid time" $
+        dosDateTime (at 2107 12 31 23 59 58) @?= DosDateTime 0xbf7d 0xff9f
+    , testCase "a time after 2107 becomes the last valid one" $
+        fields (at 2108 1 1 13 14 16) @?= (2107, 12, 31, 23, 59, 58)
+    , testCase "a leap second at the very end" $
+        fields (at 2107 12 31 23 59 60) @?= (2107, 12, 31, 23, 59, 58)
+    , testProperty "every field is kept" everyFieldIsKept
+    ]
+
+at :: Integer -> Int -> Int -> Int -> Int -> Pico -> LocalTime
+at year month day hour minute second =
+  LocalTime (fromGregorian year month day) (TimeOfDay hour minute second)
+
+-- | Reads the year, month, day, hour, minute and second back.
+fields :: LocalTime -> (Int, Int, Int, Int, Int, Int)
+fields time =
+  ( 1980 + part date 9 0x7f
+  , part date 5 0x0f
+  , part date 0 0x1f
+  , part clock 11 0x1f
+  , part clock 5 0x3f
+  , 2 * part clock 0 0x1f
+  )
+  where
+    DosDateTime clock date = dosDateTime time
+    part value position mask = fromIntegral (value `shiftR` position) .&. mask
+
+everyFieldIsKept :: Property
+everyFieldIsKept =
+  forAll valid $ \(year, month, day, (hour, minute, second)) ->
+    fields (at (toInteger year) month day hour minute (fromIntegral second))
+      === (year, month, day, hour, minute, second - second `mod` 2)
+  where
+    valid :: Gen (Int, Int, Int, (Int, Int, Int))
+    valid =
+      (,,,)
+        <$> choose (1980, 2107)
+        <*> choose (1, 12)
+        <*> choose (1, 28)
+        <*> ((,,) <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59))
