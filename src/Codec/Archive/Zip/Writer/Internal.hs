@@ -225,12 +225,14 @@ endOfDirectory directory
         || exceeds32 (directoryOffset directory)
 
 -- | The system is MS-DOS (0, the upper byte), so that no file permissions are
--- implied. The version is 4.5, which introduced ZIP64 (4.4.2).
+-- implied. The version is 6.3, which has the newest feature in use, names
+-- marked as UTF-8 (4.4.2).
 --
--- Names marked as UTF-8 came later, in version 6.3, but the specification does
--- not list them among the features that need a certain version (4.4.3.2).
+-- This only describes the writer. What a program needs to read a file is lower,
+-- because the specification does not list such names among the features that
+-- need a certain version (4.4.3.2).
 versionMadeBy :: Word16
-versionMadeBy = 0x0000 .|. versionZip64
+versionMadeBy = 0x0000 .|. 63
 
 -- | The version of the format that has ZIP64: 4.5 (4.4.3).
 versionZip64 :: Word16

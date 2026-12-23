@@ -176,7 +176,7 @@ centralFileHeaderTests =
     header = centralFileHeader exampleName exampleTime exampleSums
     expected needed extraLength offset extra =
       [ [0x50, 0x4b, 0x01, 0x02] -- signature
-      , [0x2d, 0x00]             -- made by: MS-DOS, version 4.5
+      , [0x3f, 0x00]             -- made by: MS-DOS, version 6.3
       , needed                   -- version needed
       , [0x08, 0x08]             -- flags: bits 3 and 11
       , [0x00, 0x00]             -- method: stored
@@ -204,7 +204,7 @@ zip64EndTests =
         zip64EndRecord exampleDirectory
           `isBytes` [ [0x50, 0x4b, 0x06, 0x06]                         -- signature
                     , [0x2c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00] -- size of the rest
-                    , [0x2d, 0x00]                                     -- made by: MS-DOS, version 4.5
+                    , [0x3f, 0x00]                                     -- made by: MS-DOS, version 6.3
                     , [0x2d, 0x00]                                     -- version needed: 4.5
                     , [0x00, 0x00, 0x00, 0x00]                         -- this disk
                     , [0x00, 0x00, 0x00, 0x00]                         -- disk of the directory
