@@ -23,6 +23,7 @@ tests =
     [ dateTimeTests
     , localFileHeaderTests
     , dataDescriptorTests
+    , centralFileHeaderTests
     ]
 
 --------------------------------------------------------------------------------
@@ -131,6 +132,69 @@ dataDescriptorTests =
                     , [0xfe, 0xff, 0xff, 0xff]
                     ]
     ]
+
+--------------------------------------------------------------------------------
+-- The directory at the end
+--------------------------------------------------------------------------------
+
+centralFileHeaderTests :: TestTree
+centralFileHeaderTests =
+  testGroup
+    "Central file header"
+    [ testCase "exact bytes" $
+        header 0x12345678
+          `isBytes` expected [0x14, 0x00] [0x00, 0x00] [0x78, 0x56, 0x34, 0x12] []
+    , testCase "the last position without ZIP64" $
+        header 0xfffffffe
+          `isBytes` expected [0x14, 0x00] [0x00, 0x00] [0xfe, 0xff, 0xff, 0xff] []
+    , testCase "the first position with ZIP64" $
+        header 0xffffffff
+          `isBytes` expected
+            [0x2d, 0x00]
+            [0x0c, 0x00]
+            [0xff, 0xff, 0xff, 0xff]
+            [ [0x01, 0x00]                                     -- tag: ZIP64
+            , [0x08, 0x00]                                     -- size of the rest
+            , [0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00] -- position
+            ]
+    , testCase "a position beyond 4 GB" $
+        header 0x0123456789
+          `isBytes` expected
+            [0x2d, 0x00]
+            [0x0c, 0x00]
+            [0xff, 0xff, 0xff, 0xff]
+            [ [0x01, 0x00]
+            , [0x08, 0x00]
+            , [0x89, 0x67, 0x45, 0x23, 0x01, 0x00, 0x00, 0x00]
+            ]
+    ]
+  where
+    header = centralFileHeader exampleName exampleTime exampleSums
+    expected needed extraLength offset extra =
+      [ [0x50, 0x4b, 0x01, 0x02] -- signature
+      , [0x2d, 0x00]             -- made by: MS-DOS, version 4.5
+      , needed                   -- version needed
+      , [0x08, 0x08]             -- flags: bits 3 and 11
+      , [0x00, 0x00]             -- method: stored
+      , [0x05, 0x1b]             -- time
+      , [0x97, 0x5d]             -- date
+      , [0x26, 0x39, 0xf4, 0xcb] -- checksum
+      , [0x09, 0x00, 0x00, 0x00] -- compressed size
+      , [0x09, 0x00, 0x00, 0x00] -- uncompressed size
+      , [0x04, 0x00]             -- name length
+      , extraLength              -- extra field length
+      , [0x00, 0x00]             -- comment length
+      , [0x00, 0x00]             -- disk number
+      , [0x00, 0x00]             -- internal attributes
+      , [0x00, 0x00, 0x00, 0x00] -- external attributes
+      , offset                   -- position of the local header
+      , [0x61, 0x2f, 0xc3, 0xa9] -- name
+      ]
+        ++ extra
+
+--------------------------------------------------------------------------------
+-- Examples and helpers
+--------------------------------------------------------------------------------
 
 -- | The data "123456789", whose checksum is the usual check value of CRC-32.
 exampleSums :: DataSums

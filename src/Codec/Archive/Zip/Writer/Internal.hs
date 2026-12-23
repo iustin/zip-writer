@@ -22,14 +22,17 @@ module Codec.Archive.Zip.Writer.Internal
   , localFileHeader
   , DataSums (..)
   , dataDescriptor
+
+    -- * The directory at the end
+  , centralFileHeader
   ) where
 
 import Data.Bits (shiftL, (.|.))
 import qualified Data.ByteString as BS
-import Data.ByteString.Builder (Builder, byteString, word16LE, word32LE)
+import Data.ByteString.Builder (Builder, byteString, word16LE, word32LE, word64LE)
 import Data.Time.Calendar (fromGregorian, toGregorian)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
-import Data.Word (Word16, Word32)
+import Data.Word (Word16, Word32, Word64)
 
 -- | A date and time in the MS-DOS format (4.4.6).
 data DosDateTime = DosDateTime
@@ -104,6 +107,67 @@ dataDescriptor sums =
     , word32LE (dataSize sums)      -- compressed size
     , word32LE (dataSize sums)      -- uncompressed size
     ]
+
+-- | The record of a file in the directory at the end (4.3.12).
+--
+-- The last argument is the position of the file's 'localFileHeader'. From
+-- 4,294,967,295 on it does not fit, so it goes into a ZIP64 field, and only
+-- then does the file ask for a program that knows ZIP64.
+centralFileHeader :: BS.ByteString -> DosDateTime -> DataSums -> Word64 -> Builder
+centralFileHeader name time sums offset =
+  mconcat
+    [ word32LE 0x02014b50           -- central file header signature
+    , word16LE versionMadeBy        -- version made by
+    , word16LE versionNeeded        -- version needed to extract
+    , word16LE flags                -- general purpose bit flag
+    , word16LE methodStored         -- compression method
+    , word16LE (dosTime time)       -- last mod file time
+    , word16LE (dosDate time)       -- last mod file date
+    , word32LE (dataCrc sums)       -- crc-32
+    , word32LE (dataSize sums)      -- compressed size
+    , word32LE (dataSize sums)      -- uncompressed size
+    , word16LE (length16 name)      -- file name length
+    , word16LE extraLength          -- extra field length
+    , word16LE 0                    -- file comment length
+    , word16LE 0                    -- disk number start
+    , word16LE 0                    -- internal file attributes
+    , word32LE 0                    -- external file attributes
+    , word32LE (limit32 offset)     -- relative offset of local header
+    , byteString name               -- file name
+    , extra                         -- extra field
+    ]
+  where
+    (versionNeeded, extraLength, extra)
+      | exceeds32 offset = (versionZip64, 12, zip64Offset offset)
+      | otherwise        = (versionBasic, 0, mempty)
+
+-- | The ZIP64 extra field, with only a position in it (4.5.3).
+zip64Offset :: Word64 -> Builder
+zip64Offset offset =
+  mconcat
+    [ word16LE 0x0001               -- tag for this "extra" block type
+    , word16LE 8                    -- size of this "extra" block
+    , word64LE offset               -- relative header offset
+    ]
+
+-- | The system is MS-DOS (0, the upper byte), so that no file permissions are
+-- implied. The version is 4.5, which has the newest feature in use, ZIP64
+-- (4.4.2).
+versionMadeBy :: Word16
+versionMadeBy = 0x0000 .|. versionZip64
+
+-- | The version of the format that has ZIP64: 4.5 (4.4.3).
+versionZip64 :: Word16
+versionZip64 = 45
+
+-- | Whether a value has to go into a ZIP64 field instead of a 32-bit one. The
+-- largest 32-bit value counts as well, because it means "see the ZIP64 field".
+exceeds32 :: Word64 -> Bool
+exceeds32 = (>= 0xffffffff)
+
+-- | The value for a 32-bit field, or the largest one if it does not fit.
+limit32 :: Word64 -> Word32
+limit32 = fromIntegral . min 0xffffffff
 
 -- | The version of the format that a program needs for a plain file: 2.0
 -- (4.4.3).
