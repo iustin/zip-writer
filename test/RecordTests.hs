@@ -4,12 +4,16 @@ module RecordTests (tests) where
 
 import Codec.Archive.Zip.Writer.Internal
 import Data.Bits (shiftR, (.&.))
+import qualified Data.ByteString as BS
+import Data.ByteString.Builder (Builder, toLazyByteString)
+import qualified Data.ByteString.Lazy as LBS
 import Data.Fixed (Pico)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
+import Data.Word (Word8)
 import Test.QuickCheck (Gen, Property, choose, forAll, (===))
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (testCase, (@?=))
+import Test.Tasty.HUnit (Assertion, testCase, (@?=))
 import Test.Tasty.QuickCheck (testProperty)
 
 tests :: TestTree
@@ -17,6 +21,7 @@ tests =
   testGroup
     "Records"
     [ dateTimeTests
+    , localFileHeaderTests
     ]
 
 --------------------------------------------------------------------------------
@@ -77,3 +82,46 @@ everyFieldIsKept =
         <*> choose (1, 12)
         <*> choose (1, 28)
         <*> ((,,) <$> choose (0, 23) <*> choose (0, 59) <*> choose (0, 59))
+
+--------------------------------------------------------------------------------
+-- Local file header
+--------------------------------------------------------------------------------
+
+localFileHeaderTests :: TestTree
+localFileHeaderTests =
+  testGroup
+    "Local file header"
+    [ testCase "exact bytes, with a name in UTF-8" $
+        localFileHeader exampleName exampleTime
+          `isBytes` [ [0x50, 0x4b, 0x03, 0x04] -- signature
+                    , [0x14, 0x00]             -- version needed: 2.0
+                    , [0x08, 0x08]             -- flags: bits 3 and 11
+                    , [0x00, 0x00]             -- method: stored
+                    , [0x05, 0x1b]             -- time
+                    , [0x97, 0x5d]             -- date
+                    , [0x00, 0x00, 0x00, 0x00] -- checksum: comes later
+                    , [0x00, 0x00, 0x00, 0x00] -- compressed size: comes later
+                    , [0x00, 0x00, 0x00, 0x00] -- uncompressed size: comes later
+                    , [0x04, 0x00]             -- name length, in bytes
+                    , [0x00, 0x00]             -- extra field length
+                    , [0x61, 0x2f, 0xc3, 0xa9] -- name
+                    ]
+    , testCase "the longest name" $
+        BS.take 2 (BS.drop 26 (render (localFileHeader (BS.replicate 0xffff 0x61) exampleTime)))
+          @?= BS.pack [0xff, 0xff]
+    ]
+
+-- | The name "a/\233" in UTF-8.
+exampleName :: BS.ByteString
+exampleName = BS.pack [0x61, 0x2f, 0xc3, 0xa9]
+
+-- | 2026-12-23 03:24:10.
+exampleTime :: DosDateTime
+exampleTime = DosDateTime 0x1b05 0x5d97
+
+render :: Builder -> BS.ByteString
+render = LBS.toStrict . toLazyByteString
+
+-- | Compares a record with its expected fields.
+isBytes :: Builder -> [[Word8]] -> Assertion
+isBytes record expected = BS.unpack (render record) @?= concat expected

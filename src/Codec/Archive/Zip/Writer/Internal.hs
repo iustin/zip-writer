@@ -17,9 +17,14 @@ module Codec.Archive.Zip.Writer.Internal
   ( -- * Date and time
     DosDateTime (..)
   , dosDateTime
+
+    -- * Records around the data of a file
+  , localFileHeader
   ) where
 
 import Data.Bits (shiftL, (.|.))
+import qualified Data.ByteString as BS
+import Data.ByteString.Builder (Builder, byteString, word16LE, word32LE)
 import Data.Time.Calendar (fromGregorian, toGregorian)
 import Data.Time.LocalTime (LocalTime (..), TimeOfDay (..))
 import Data.Word (Word16)
@@ -53,3 +58,42 @@ dosDateTime time =
 
     bits :: Integral a => a -> Int -> Word16
     bits value position = fromIntegral value `shiftL` position
+
+-- | The record before the data of a file (4.3.7).
+--
+-- The checksum and the sizes are not known yet; they follow the data, in the
+-- data descriptor. The name is in UTF-8, and has to be at most 65,535 bytes
+-- long.
+localFileHeader :: BS.ByteString -> DosDateTime -> Builder
+localFileHeader name time =
+  mconcat
+    [ word32LE 0x04034b50           -- local file header signature
+    , word16LE versionBasic         -- version needed to extract
+    , word16LE flags                -- general purpose bit flag
+    , word16LE methodStored         -- compression method
+    , word16LE (dosTime time)       -- last mod file time
+    , word16LE (dosDate time)       -- last mod file date
+    , word32LE 0                    -- crc-32
+    , word32LE 0                    -- compressed size
+    , word32LE 0                    -- uncompressed size
+    , word16LE (length16 name)      -- file name length
+    , word16LE 0                    -- extra field length
+    , byteString name               -- file name
+    ]
+
+-- | The version of the format that a program needs for a plain file: 2.0
+-- (4.4.3).
+versionBasic :: Word16
+versionBasic = 20
+
+-- | Bit 3: the checksum and sizes come after the data. Bit 11: the name is in
+-- UTF-8 (4.4.4).
+flags :: Word16
+flags = 0x0808
+
+-- | The data is not compressed (4.4.5).
+methodStored :: Word16
+methodStored = 0
+
+length16 :: BS.ByteString -> Word16
+length16 = fromIntegral . BS.length
