@@ -19,7 +19,13 @@
 -- The library reports its own errors as a 'ZipError', and the caller has to
 -- check the result. An exception while reading an entry passes through to the
 -- caller. In both cases a part of the zip has already been sent, but it lacks
--- the directory at its end, so programs refuse to open it.
+-- the directory at its end.
+--
+-- Most programs refuse such a zip, but the caller should not rely on that. If
+-- the last complete file is itself a zip, such as a @.docx@ or a @.jar@, some
+-- programs find the directory of that one, and show its files without an error.
+-- So the caller has to signal the failure too: an HTTP server, for example, by
+-- aborting the response instead of ending it.
 --
 -- === Open files
 --

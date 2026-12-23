@@ -138,7 +138,12 @@ zipProducer = writeZip P.yield >=> either throwM return
 
 `writeZip` returns its own errors as a `ZipError`, and an exception while reading
 an entry passes through. In both cases a part of the zip has already been sent,
-but it lacks the directory at its end, so programs refuse to open it.
+but it lacks the directory at its end.
+
+Most programs refuse such a zip, but don't rely on that. If the last complete
+file is itself a zip, such as a `.docx` or a `.jar`, some programs find the
+directory of that one, and show its files without an error. So signal the failure
+too: an HTTP server, for example, has to abort the response instead of ending it.
 
 ## Building and testing
 
