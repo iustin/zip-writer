@@ -84,14 +84,14 @@ saveZip path files =
 Most of them already have both functions, so an adapter is only a few lines. It
 is too small for a package of its own; copy the one you need.
 
-| Library               | Sending the zip      | Reading a file                             |
-| --------------------- | -------------------- | ------------------------------------------ |
-| `conduit`             | `yield`              | `unconsM`                                  |
-| `streaming`           | `yield`              | `unconsChunk`, from `streaming-bytestring` |
-| `streaming-bytestring`| `chunk`              | `unconsChunk`                              |
-| `pipes`               | `yield`              | `next`                                     |
-| `io-streams`          | `yield`              | a plain file handle                        |
-| WAI, without a library| its sending function | a plain file handle                        |
+| Library                | Sending the zip      | Reading a file                             |
+| ---------------------- | -------------------- | ------------------------------------------ |
+| `conduit`              | `yield`              | `unconsM`                                  |
+| `streaming`            | `yield`              | `unconsChunk`, from `streaming-bytestring` |
+| `streaming-bytestring` | `chunk`              | `unconsChunk`                              |
+| `pipes`                | `yield`              | `next`                                     |
+| `io-streams`           | `yield`              | a plain file handle                        |
+| WAI, without a library | its sending function | a plain file handle                        |
 
 These examples are compiled and run by the tests, and
 [`test/ReadmeExamples.hs`](test/ReadmeExamples.hs) has the imports they need. For
