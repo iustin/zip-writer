@@ -168,8 +168,13 @@ narrower case, and differs in these points (compared with `zip-stream` 0.2.2.0):
   `zip-stream`, a file from 1970 gets the year 2098.
 - **Dependencies:** it needs no streaming library, while `zip-stream` is built on
   `conduit`.
-- **Releases:** the last release of `zip-stream` is from November 2022. I intend
-  to keep this package up to date with new GHC versions.
+- **Releases:** the last release of `zip-stream` is from November 2022. Together
+  with the minimal test coverage, that did not make me confident enough to
+  depend on it. This is a subjective assessment, of course.
+
+My goal with this library is simply to have something that works well for my use
+case, has high test coverage, and stays up to date with new GHC versions, tested
+automatically with GitHub Actions.
 
 ## AI involvement
 
