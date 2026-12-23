@@ -1,0 +1,63 @@
+cabal-version:      2.4
+name:               zip-writer
+version:            0.1.0.0
+synopsis:           Write ZIP archives as a single-pass stream without temporary files
+description:
+  A small Haskell library that does one thing: it writes ZIP archives as a
+  single-pass stream, without temporary files and without keeping the data in
+  memory. Files are stored uncompressed, and archives over 4 GB use ZIP64.
+
+  It depends on no streaming library, but is meant to work with any of them.
+  Reading archives is out of scope.
+
+homepage:           https://github.com/iustin/zip-writer
+bug-reports:        https://github.com/iustin/zip-writer/issues
+license:            BSD-3-Clause
+license-file:       LICENSE
+author:             Iustin Pop <iustin@k1024.org>
+maintainer:         Iustin Pop <iustin@k1024.org>
+copyright:          (c) 2026 Iustin Pop
+category:           Codec
+build-type:         Simple
+extra-doc-files:    CHANGES.md
+
+tested-with:        GHC == 9.6
+                  , GHC == 9.8
+                  , GHC == 9.10
+                  , GHC == 9.12
+                  , GHC == 9.14
+
+source-repository head
+  type:             git
+  location:         https://github.com/iustin/zip-writer.git
+
+common warnings
+  ghc-options:
+    -Wall
+    -Wcompat
+    -Widentities
+    -Wincomplete-record-updates
+    -Wincomplete-uni-patterns
+    -Wpartial-fields
+    -Wredundant-constraints
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  Codec.Archive.Zip.Writer
+  build-depends:    base >= 4.18 && < 5
+                  , bytestring >= 0.11 && < 0.13
+                  , digest >= 0.0.2 && < 0.1
+                  , text >= 2.0 && < 2.2
+                  , time >= 1.12 && < 1.17
+  default-language: Haskell2010
+
+test-suite zip-writer-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  build-depends:    base >= 4.18 && < 5
+                  , tasty >= 1.4
+                  , zip-writer
+  default-language: Haskell2010
