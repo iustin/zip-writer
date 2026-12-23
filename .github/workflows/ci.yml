@@ -88,6 +88,45 @@ jobs:
       - name: Build Haddock documentation
         run: cabal haddock all
 
+  # Opens zips with unzip, 7-Zip, bsdtar and Python.
+  external:
+    name: Other programs (${{ matrix.zips }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - zips: fixed zips
+            target: test-external
+          - zips: over 4 GB
+            target: test-external-large
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # digest links to the system's zlib, and finds it with pkg-config.
+      - name: Install zlib and the other programs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev pkg-config \
+            unzip 7zip libarchive-tools python3
+
+      - name: Setup Haskell
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: 'latest'
+          cabal-version: 'latest'
+
+      - name: Update Hackage index
+        run: cabal update
+
+      - name: Test the zips
+        run: make ${{ matrix.target }}
+
   stack:
     name: Stack (${{ matrix.resolver }})
     runs-on: ubuntu-latest
