@@ -149,6 +149,28 @@ file is itself a zip, such as a `.docx` or a `.jar`, some programs find the
 directory of that one, and show its files without an error. So signal the failure
 too: an HTTP server, for example, has to abort the response instead of ending it.
 
+## Why another zip library
+
+I needed to send a selection of pictures from a web server as one zip, without a
+temporary file. Of the Haskell packages I looked at, only
+[`zip-stream`](https://hackage.haskell.org/package/zip-stream) can do that:
+[`zip`](https://hackage.haskell.org/package/zip) writes to a file, and
+[`zip-archive`](https://hackage.haskell.org/package/zip-archive) builds the
+archive in memory.
+
+`zip-stream` works, and it does more: it also compresses, and reads zips. Use it
+if you need either, or single files of 4 GB or more. `zip-writer` is for the
+narrower case, and differs in these points (compared with `zip-stream` 0.2.2.0):
+
+- **Tests:** the exact bytes of every record are tested, and zips are read back
+  with another package. The only test in `zip-stream` is about memory use.
+- **Dates:** a time outside 1980 to 2107 becomes the nearest valid one. In
+  `zip-stream`, a file from 1970 gets the year 2098.
+- **Dependencies:** it needs no streaming library, while `zip-stream` is built on
+  `conduit`.
+- **Releases:** the last release of `zip-stream` is from November 2022. I intend
+  to keep this package up to date with new GHC versions.
+
 ## Building and testing
 
 ```sh
