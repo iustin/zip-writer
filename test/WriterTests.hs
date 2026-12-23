@@ -133,38 +133,43 @@ sizeLimitTests =
   testGroup
     "Size of a file"
     [ testCase "4,294,967,294 bytes are accepted" $ do
-        (sent, result) <- countData 0xfffffffe
+        (sent, _, result) <- countData 0xfffffffe
         result @?= Right ()
         sent @?= 0xfffffffe
     , testCase "4,294,967,295 bytes are refused, before the last piece" $ do
-        (sent, result) <- countData 0xffffffff
+        (sent, after, result) <- countData 0xffffffff
         result @?= Left (EntryTooLarge "big")
         sent @?= 0xffffffff - 0xffffffff `mod` fromIntegral (BS.length block)
+        after @?= []
     , testCase "an endless file is refused at the limit" $ do
-        (sent, result) <- countData maxBound
+        (sent, after, result) <- countData maxBound
         result @?= Left (EntryTooLarge "big")
         sent @?= 0x100000000 - fromIntegral (BS.length block)
+        after @?= []
     ]
   where
     block = BS.replicate 0x100000 7
 
-    -- Writes a file of this size, and counts the bytes of its data that are
-    -- sent. The records are left out: they are shorter than any piece here. A
-    -- file that is too large has another one after it, which must not be read.
-    countData :: Int64 -> IO (Int64, Either ZipError ())
+    -- Writes a file of this size. The result has the number of bytes of its
+    -- data that were sent, and the pieces sent after them. The records are
+    -- shorter than any piece of the data here. A file that is too large has
+    -- another one after it, which must not be read.
+    countData :: Int64 -> IO (Int64, [BS.ByteString], Either ZipError ())
     countData total = do
       count <- newIORef 0
+      after <- newIORef []
       let next left
             | left == 0 = return Nothing
             | otherwise = do
                 let piece = BS.take (fromIntegral (min 0x100000 left)) block
                 return (Just (piece, left - fromIntegral (BS.length piece)))
           send piece
-            | BS.length piece < 1000 = return ()
-            | otherwise              = modifyIORef' count (+ fromIntegral (BS.length piece))
+            | BS.length piece < 1000 = modifyIORef' after (piece :)
+            | otherwise = do
+                modifyIORef' count (+ fromIntegral (BS.length piece))
+                modifyIORef' after (const [])
       result <- writeZip send (entry "big" time next total : [untouchable | total >= 0xffffffff])
-      sent <- readIORef count
-      return (sent, result)
+      (,,) <$> readIORef count <*> (reverse <$> readIORef after) <*> pure result
 
 --------------------------------------------------------------------------------
 -- Helpers
