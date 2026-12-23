@@ -53,17 +53,19 @@ data DosDateTime = DosDateTime
 --
 -- The format has the years 1980 to 2107. A time outside them becomes the first
 -- or the last valid one. A leap second (23:59:60) is stored as second 58,
--- because some programs reject second 60.
+-- because some programs reject second 60. An hour, minute or second that does
+-- not exist, which 'TimeOfDay' allows, also becomes the nearest valid one.
 dosDateTime :: LocalTime -> DosDateTime
 dosDateTime time =
   DosDateTime
-    { dosTime = bits hour 11 .|. bits minute 5 .|. bits (min 29 (second `div` 2)) 0
+    { dosTime = bits (within 23 hour) 11 .|. bits (within 59 minute) 5 .|. bits (within 58 second `div` 2) 0
     , dosDate = bits (year - 1980) 9 .|. bits month 5 .|. bits day 0
     }
   where
     LocalTime date (TimeOfDay hour minute seconds) = max earliest (min latest time)
     (year, month, day) = toGregorian date
     second = truncate seconds :: Int
+    within largest = max 0 . min largest
     earliest = LocalTime (fromGregorian 1980 1 1) (TimeOfDay 0 0 0)
     latest = LocalTime (fromGregorian 2107 12 31) (TimeOfDay 23 59 58)
 

@@ -53,6 +53,10 @@ dateTimeTests =
         fields (at 2108 1 1 13 14 16) @?= (2107, 12, 31, 23, 59, 58)
     , testCase "a leap second at the very end" $
         fields (at 2107 12 31 23 59 60) @?= (2107, 12, 31, 23, 59, 58)
+    , testCase "too large parts of a time become the largest ones" $
+        fields (at 2026 12 23 24 60 61) @?= (2026, 12, 23, 23, 59, 58)
+    , testCase "negative parts of a time become zero" $
+        fields (at 2026 12 23 (-1) (-1) (-1)) @?= (2026, 12, 23, 0, 0, 0)
     , testProperty "every field is kept" everyFieldIsKept
     ]
 
