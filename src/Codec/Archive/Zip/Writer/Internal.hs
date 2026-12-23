@@ -227,15 +227,19 @@ endOfDirectory directory
         || exceeds32 (directorySize directory)
         || exceeds32 (directoryOffset directory)
 
--- | The system is MS-DOS (0, the upper byte), so that no file permissions are
--- implied. The version is 6.3, which has the newest feature in use, names
+-- | The system is VFAT (14, the upper byte), so that no file permissions are
+-- implied, and programs use the normal ones of the user. MS-DOS (0) would do the
+-- same, but @unzip@ then takes the names for an old character set, even if they
+-- are marked as UTF-8. The number for NTFS is not the same in all programs.
+--
+-- The version is 6.3, which has the newest feature in use, names
 -- marked as UTF-8 (4.4.2).
 --
 -- This only describes the writer. What a program needs to read a file is lower,
 -- because the specification does not list such names among the features that
 -- need a certain version (4.4.3.2).
 versionMadeBy :: Word16
-versionMadeBy = 0x0000 .|. 63
+versionMadeBy = 14 `shiftL` 8 .|. 63
 
 -- | The version of the format that has ZIP64: 4.5 (4.4.3).
 versionZip64 :: Word16
