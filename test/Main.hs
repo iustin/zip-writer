@@ -1,6 +1,7 @@
 module Main (main) where
 
 import qualified ReadBackTests
+import qualified ReadmeTests
 import qualified RecordTests
 import Test.Tasty (TestTree, defaultMain, testGroup)
 import qualified WriterTests
@@ -15,4 +16,5 @@ tests =
     [ RecordTests.tests
     , WriterTests.tests
     , ReadBackTests.tests
+    , ReadmeTests.tests
     ]

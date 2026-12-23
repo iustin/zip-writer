@@ -1,3 +1,10 @@
 ## Unreleased changes
 
-Initial version of `zip-writer`.
+Initial version of `zip-writer`:
+
+* `writeZip` writes a zip as a single-pass stream, from entries made with
+  `entry`. It works in any monad, and depends on no streaming library.
+* Files are stored without compression. Zips over 4 GB, or with 65,535 files
+  or more, use ZIP64.
+* The README has adapters for `conduit`, `streaming`, `pipes` and a plain
+  file handle.

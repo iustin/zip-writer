@@ -44,6 +44,102 @@ written after its data. Programs that open a saved archive don't mind, because
 they start from the directory at its end. Some programs that read an archive
 from front to back refuse it, such as Java's `ZipInputStream`.
 
+## Examples
+
+`writeZip` needs two things from outside: a function that sends a piece of the
+zip, and, for each `entry`, one that gets the next piece of its data.
+
+### A plain file handle
+
+The writer may stop in the middle of a file, for example when a browser
+disconnects. It can't close that file itself, because it doesn't know what the
+entry has opened, so this example leaves it to `ResourceT`:
+
+```haskell
+-- | A file that is opened when its turn comes. ResourceT closes it if the
+-- writer stops early.
+fileEntry :: MonadResource m => Text -> LocalTime -> FilePath -> Entry m
+fileEntry name time path = entry name time next Nothing
+  where
+    next opened = do
+      (key, handle) <- maybe (allocate (openBinaryFile path ReadMode) hClose) return opened
+      piece <- liftIO (BS.hGetSome handle 32768)
+      if BS.null piece
+        then Nothing <$ release key
+        else return (Just (piece, Just (key, handle)))
+
+-- | Writes some files into a zip.
+saveZip :: FilePath -> [(Text, LocalTime, FilePath)] -> IO ()
+saveZip path files =
+  withBinaryFile path WriteMode $ \handle -> do
+    result <- runResourceT $
+      writeZip (liftIO . BS.hPut handle) [fileEntry name time file | (name, time, file) <- files]
+    either throwM return result
+```
+
+### Streaming libraries
+
+Most of them already have both functions, so an adapter is only a few lines. It
+is too small for a package of its own; copy the one you need.
+
+| Library               | Sending the zip      | Reading a file                             |
+| --------------------- | -------------------- | ------------------------------------------ |
+| `conduit`             | `yield`              | `unconsM`                                  |
+| `streaming`           | `yield`              | `unconsChunk`, from `streaming-bytestring` |
+| `streaming-bytestring`| `chunk`              | `unconsChunk`                              |
+| `pipes`               | `yield`              | `next`                                     |
+| `io-streams`          | `yield`              | a plain file handle                        |
+| WAI, without a library| its sending function | a plain file handle                        |
+
+These examples are compiled and run by the tests. For
+[`conduit`](https://hackage.haskell.org/package/conduit), with `C` for
+`Data.Conduit`:
+
+```haskell
+conduitEntry :: MonadResource m => Text -> LocalTime -> FilePath -> Entry (ConduitT i o m)
+conduitEntry name time path =
+  entry name time (lift . unconsM) (sealConduitT (sourceFile path))
+
+-- | The zip as a conduit; errors become exceptions.
+zipConduit :: MonadThrow m => [Entry (ConduitT i ByteString m)] -> ConduitT i ByteString m ()
+zipConduit = writeZip C.yield >=> either throwM return
+```
+
+For [`streaming`](https://hackage.haskell.org/package/streaming), with `S` for
+`Streaming.Prelude` and `Q` for `Streaming.ByteString`:
+
+```haskell
+streamingEntry :: MonadResource m => Text -> LocalTime -> FilePath -> Entry (S.Stream (S.Of o) m)
+streamingEntry name time path =
+  entry name time (lift . fmap (either (const Nothing) Just) . Q.unconsChunk) (Q.readFile path)
+
+-- | The zip as a stream; errors become exceptions.
+zipStream
+  :: MonadThrow m
+  => [Entry (S.Stream (S.Of ByteString) m)] -> S.Stream (S.Of ByteString) m ()
+zipStream = writeZip S.yield >=> either (lift . throwM) return
+```
+
+For [`pipes`](https://hackage.haskell.org/package/pipes), with `P` for `Pipes`,
+`PB` for `Pipes.ByteString`, and `PS` for `Pipes.Safe` and `Pipes.Safe.Prelude`:
+
+```haskell
+pipesEntry :: PS.MonadSafe m => Text -> LocalTime -> FilePath -> Entry (P.Producer o m)
+pipesEntry name time path =
+  entry name time (lift . fmap (either (const Nothing) Just) . P.next)
+    (PS.withFile path ReadMode PB.fromHandle)
+
+-- | The zip as a producer; errors become exceptions.
+zipProducer :: MonadThrow m => [Entry (P.Producer ByteString m)] -> P.Producer ByteString m ()
+zipProducer = writeZip P.yield >=> either throwM return
+```
+
+### Errors
+
+`writeZip` returns its own errors as a `ZipError`, and an exception while reading
+an entry passes through. In both cases a part of the zip has already been sent,
+but it lacks the directory at its end, so programs refuse to open it.
+
 ## Building and testing
 
 ```sh
@@ -64,6 +160,9 @@ flags:
   digest:
     pkg-config: false
 ```
+
+With Stack, the tests also need the bzip2 library and its headers (`libbz2-dev`),
+because they read zips back with the `zip` package.
 
 ## License
 
