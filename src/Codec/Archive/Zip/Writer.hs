@@ -73,7 +73,11 @@ data Entry m = forall s. Entry Text LocalTime (s -> m (Maybe (ByteString, s))) s
 --
 -- The name is stored as given, in UTF-8. The caller has to avoid duplicate
 -- names, @..@ and NUL characters, because programs that open the zip differ in
--- what they do with them.
+-- what they do with them. The format also forbids a slash at the start, a drive
+-- letter, and @\\@ between folders.
+--
+-- An empty or too long name is an error, but only when 'writeZip' gets to it.
+-- To find out before anything is sent, check the names first.
 --
 -- The time is rounded down to an even second. A time before 1980 becomes the
 -- start of 1980, and one after 2107 the end of 2107, because the format has no
