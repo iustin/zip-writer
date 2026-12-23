@@ -30,6 +30,7 @@ module Codec.Archive.Zip.Writer.Internal
   , zip64EndLocator
   , endRecord
   , endOfDirectory
+  , exceeds32
   ) where
 
 import Data.Bits (shiftL, (.|.))

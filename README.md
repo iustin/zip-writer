@@ -11,8 +11,8 @@ until the end.
 [![CI](https://github.com/iustin/zip-writer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iustin/zip-writer/actions/workflows/ci.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/iustin/zip-writer)](https://codecov.io/gh/iustin/zip-writer)
 
-**Status:** under development. The writer itself is not implemented yet, and
-there is no release. The sections below describe what the first release will do.
+**Status:** under development. There is no release yet, and the interface may
+still change.
 
 ## Scope
 
