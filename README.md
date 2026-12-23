@@ -161,8 +161,9 @@ flags:
     pkg-config: false
 ```
 
-With Stack, the tests also need the bzip2 library and its headers (`libbz2-dev`),
-because they read zips back with the `zip` package.
+The tests read zips back with the `zip` package. With Stack, that needs the bzip2
+library and its headers, unless you add `--flag zip:disable-bzip2` to
+`stack test`. For Cabal, `cabal.project` does the same.
 
 ## License
 

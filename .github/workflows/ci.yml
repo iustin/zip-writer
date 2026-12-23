@@ -105,13 +105,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # digest links to the system's zlib, and finds it with pkg-config. The
-      # tests use zip, which links to bzip2 here; for Cabal, cabal.project
-      # turns that off.
-      - name: Install zlib and bzip2
+      # digest links to the system's zlib, and finds it with pkg-config.
+      - name: Install zlib
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev libbz2-dev pkg-config
+          sudo apt-get install -y -qq --no-install-recommends zlib1g-dev pkg-config
 
       - name: Setup Stack
         uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
@@ -140,9 +138,12 @@ jobs:
           EOF
           stack config set snapshot nightly
 
+      # The flags for zip are the same as in cabal.project.
       - name: Build, test, and build Haddock
         run: >-
           stack build
           --test
           --haddock --no-haddock-deps
           --pedantic
+          --flag zip:disable-bzip2
+          --flag zip:disable-zstd
