@@ -208,6 +208,10 @@ make test-external
 make test-external-large
 ```
 
+Zips written by the library, including one over 4 GB, were also opened by hand
+with Finder on macOS and with Explorer on Windows 11. To write two such zips, use
+`make sample-zips DIR=directory`.
+
 The checksum comes from the [`digest`](https://hackage.haskell.org/package/digest)
 package, which needs the zlib C library and its headers (`zlib1g-dev` on Debian
 and Ubuntu).
