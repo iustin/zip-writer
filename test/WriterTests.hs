@@ -110,6 +110,8 @@ errorTests =
         checkName "" @?= Left EmptyName
         checkName tooLong @?= Left (NameTooLong tooLong)
         checkName (T.replicate 32767 "\233" <> "a") @?= Right ()
+    , testGroup "a forbidden name" [testCase (show name) (refused name) | name <- forbidden]
+    , testGroup "an unusual name" [testCase (show name) (accepted name) | name <- unusual]
     , testCase "an exception passes through" $ do
         sent <- newIORef []
         let failing = entry "bad" time next True
@@ -120,6 +122,19 @@ errorTests =
         -- The last thing sent is the data before the exception.
         readIORef sent >>= (@?= ["half"]) . take 1
     ]
+
+  where
+    forbidden =
+      [ "/", "/a", "a/", "a\\b", "\\a", "C:a", "z:/a", "a:b", "..", "../a", "a/../b", "a/..", "a\NULb" ]
+    refused name = do
+      checkName name @?= Left (InvalidName name)
+      stopsAt (unreadable name) (InvalidName name)
+    unusual =
+      [ "...", "..a", "a..", "a../b", ".a", "ab:c", "1:a", "\233:a", ":", " ", "a?", "CON" ]
+    accepted name = do
+      checkName name @?= Right ()
+      (_, result) <- run [pieces name []]
+      result @?= Right ()
 
 -- | The entry stops the zip before any byte of its own. The entry before it is
 -- complete, neither it nor the one after it is read, and there is no directory.

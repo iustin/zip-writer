@@ -33,11 +33,10 @@ still change.
 - **Compression:** not in the first version. It may be added later.
 - **Single files of 4 GB or more:** these are refused with an error. Support may
   be added later.
-- **Checks of names:** apart from refusing names that are empty or too long, the
-  library stores names as given. The caller has to avoid duplicates, `..` and
-  NUL characters, and what the format forbids: a slash at the start, a drive
-  letter, and `\` between folders. Names are checked only when their turn comes;
-  use `checkName` to do it before anything is sent.
+- **Repairing names:** a name that the format forbids, or that is not safe to
+  extract, such as `../a`, is refused with an error. Names are checked only when
+  their turn comes; use `checkName` to do it before anything is sent. The caller
+  has to avoid duplicates.
 
 ### A limit of the format
 

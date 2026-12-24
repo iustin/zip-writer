@@ -1,5 +1,6 @@
 {-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE ExistentialQuantification #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 -- |
 -- Module      : Codec.Archive.Zip.Writer
@@ -62,6 +63,7 @@ import qualified Data.ByteString as BS
 import Data.ByteString.Builder (Builder, shortByteString, toLazyByteString)
 import qualified Data.ByteString.Lazy as LBS
 import Data.ByteString.Short (ShortByteString, toShort)
+import Data.Char (isAsciiLower, isAsciiUpper)
 import Data.Digest.CRC32 (crc32Update)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -74,13 +76,14 @@ data Entry m = forall s. Entry Text LocalTime (s -> m (Maybe (ByteString, s))) s
 
 -- | Describes one file. Nothing is read until 'writeZip' gets to it.
 --
--- The name is stored as given, in UTF-8. The caller has to avoid duplicate
--- names, @..@ and NUL characters, because programs that open the zip differ in
--- what they do with them. The format also forbids a slash at the start, a drive
--- letter, and @\\@ between folders.
+-- The name is stored as given, in UTF-8. A name that 'checkName' refuses is an
+-- error, but only when 'writeZip' gets to it. To find out before anything is
+-- sent, use 'checkName' first.
 --
--- An empty or too long name is an error, but only when 'writeZip' gets to it.
--- To find out before anything is sent, use 'checkName' first.
+-- The caller has to avoid duplicate names, because programs that open the zip
+-- differ in what they do with them. On Windows, and usually on macOS, names that
+-- differ only in upper and lower case are duplicates too. Windows also has names
+-- that it can't use, such as @a?.txt@ or @CON@; the library accepts these.
 --
 -- The time is rounded down to an even second. A time before 1980 becomes the
 -- start of 1980, and one after 2107 the end of 2107, because the format has no
@@ -101,11 +104,31 @@ entry = Entry
 -- that fail here. To check all names before anything is sent:
 --
 -- > traverse_ checkName names
+--
+-- Apart from empty and too long names, it refuses those that the format forbids,
+-- or that are not safe to extract:
+--
+-- * with a @/@ at the start, or a drive letter, such as @C:@
+-- * with a @/@ at the end, which would make it a folder
+-- * with a @\\@, which some programs take for a @/@
+-- * with a folder or a file called @..@
+-- * with a NUL character, where some programs cut the name
 checkName :: Text -> Either ZipError ()
 checkName name
   | T.null name                          = Left EmptyName
   | BS.length (encodeUtf8 name) > 0xffff = Left (NameTooLong name)
+  | forbidden                            = Left (InvalidName name)
   | otherwise                            = Right ()
+  where
+    forbidden =
+      "/" `T.isPrefixOf` name
+        || "/" `T.isSuffixOf` name
+        || T.any (`elem` ['\\', '\NUL']) name
+        || ".." `elem` T.splitOn "/" name
+        || hasDrive
+    hasDrive = case T.unpack (T.take 2 name) of
+      [letter, ':'] -> isAsciiUpper letter || isAsciiLower letter
+      _             -> False
 
 -- | Why a zip could not be written.
 data ZipError
@@ -114,6 +137,8 @@ data ZipError
     -- with it.
   | NameTooLong Text
     -- ^ The name has more than 65,535 bytes in UTF-8.
+  | InvalidName Text
+    -- ^ The name is forbidden or not safe; 'checkName' has the rules.
   | EntryTooLarge Text
     -- ^ The entry with this name has 4,294,967,295 bytes (4 GB) or more.
   deriving (Eq, Show)
