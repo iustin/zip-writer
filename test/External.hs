@@ -245,7 +245,7 @@ tools =
     unzip' arguments = do
       (code, output, errors) <- execute "unzip" arguments
       let isEmpty = code == ExitFailure 1 && "zipfile is empty" `isInfixOf` (BSC.unpack output ++ errors)
-      unless (code == ExitSuccess || isEmpty) $ failed "unzip" arguments code errors
+      unless (code == ExitSuccess || isEmpty) $ failed "unzip" arguments code output errors
 
 run_ :: FilePath -> [String] -> IO ()
 run_ program arguments = void (run program arguments)
@@ -254,11 +254,16 @@ run_ program arguments = void (run program arguments)
 run :: FilePath -> [String] -> IO BS.ByteString
 run program arguments = do
   (code, output, errors) <- execute program arguments
-  if code == ExitSuccess then return output else failed program arguments code errors
+  if code == ExitSuccess then return output else failed program arguments code output errors
 
-failed :: FilePath -> [String] -> ExitCode -> String -> IO a
-failed program arguments code errors =
-  assertFailure (unwords (program : arguments) ++ ": " ++ show code ++ "\n" ++ errors)
+-- | Shows the end of the output as well, because some programs write their
+-- errors there. It can be long, or the data of a file.
+failed :: FilePath -> [String] -> ExitCode -> BS.ByteString -> String -> IO a
+failed program arguments code output errors =
+  assertFailure $
+    unlines [unwords (program : arguments) ++ ": " ++ show code, errors, T.unpack (decodeUtf8With lenientDecode end)]
+  where
+    end = BS.takeEnd 2000 output
 
 -- | Runs a program with UTF-8 and without a time zone. Its output goes through
 -- files, so that it can write to both without waiting for a reader.
