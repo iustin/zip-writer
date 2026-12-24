@@ -105,6 +105,11 @@ errorTests =
         (sent, result) <- run [pieces name []]
         result @?= Right ()
         BS.length (head' sent) @?= 30 + 0xffff
+    , testCase "checkName finds the same errors" $ do
+        let tooLong = T.replicate 32768 "\233"
+        checkName "" @?= Left EmptyName
+        checkName tooLong @?= Left (NameTooLong tooLong)
+        checkName (T.replicate 32767 "\233" <> "a") @?= Right ()
     , testCase "an exception passes through" $ do
         sent <- newIORef []
         let failing = entry "bad" time next True

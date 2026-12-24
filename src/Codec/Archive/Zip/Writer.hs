@@ -48,6 +48,7 @@ module Codec.Archive.Zip.Writer
   ( -- * Entries
     Entry
   , entry
+  , checkName
 
     -- * Writing
   , writeZip
@@ -79,7 +80,7 @@ data Entry m = forall s. Entry Text LocalTime (s -> m (Maybe (ByteString, s))) s
 -- letter, and @\\@ between folders.
 --
 -- An empty or too long name is an error, but only when 'writeZip' gets to it.
--- To find out before anything is sent, check the names first.
+-- To find out before anything is sent, use 'checkName' first.
 --
 -- The time is rounded down to an even second. A time before 1980 becomes the
 -- start of 1980, and one after 2107 the end of 2107, because the format has no
@@ -95,6 +96,16 @@ entry
   -> s                                 -- ^ Where to start.
   -> Entry m
 entry = Entry
+
+-- | Checks a name in the same way as 'writeZip', which refuses exactly the names
+-- that fail here. To check all names before anything is sent:
+--
+-- > traverse_ checkName names
+checkName :: Text -> Either ZipError ()
+checkName name
+  | T.null name                          = Left EmptyName
+  | BS.length (encodeUtf8 name) > 0xffff = Left (NameTooLong name)
+  | otherwise                            = Right ()
 
 -- | Why a zip could not be written.
 data ZipError
@@ -133,8 +144,7 @@ writeZip send = go (Records (Directory 0 0 0) [])
         foldMap shortByteString (reverse records) <> endOfDirectory directory
       return (Right ())
     go records (Entry name time next start : rest)
-      | T.null name                = return (Left EmptyName)
-      | BS.length encoded > 0xffff = return (Left (NameTooLong name))
+      | Left problem <- checkName name = return (Left problem)
       | otherwise = do
           send header
           result <- sendData send next start

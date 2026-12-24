@@ -36,8 +36,8 @@ still change.
 - **Checks of names:** apart from refusing names that are empty or too long, the
   library stores names as given. The caller has to avoid duplicates, `..` and
   NUL characters, and what the format forbids: a slash at the start, a drive
-  letter, and `\` between folders. Names are checked only when their turn comes,
-  so check them first if nothing must be sent in that case.
+  letter, and `\` between folders. Names are checked only when their turn comes;
+  use `checkName` to do it before anything is sent.
 
 ### A limit of the format
 
