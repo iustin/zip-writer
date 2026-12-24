@@ -31,7 +31,7 @@ test-external:
 test-external-large:
 	$(EXTERNAL) '--test-option=--pattern=Large zip'
 
-# Writes two zips to open by hand, in Archive Utility on macOS and in Explorer on
+# Writes two zips to open by hand, with Finder on macOS and with Explorer on
 # Windows: small.zip, and large.zip with over 4 GB. The programs above check
 # them first.
 sample-zips:
