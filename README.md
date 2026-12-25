@@ -152,10 +152,17 @@ too: an HTTP server, for example, has to abort the response instead of ending it
 
 I needed to send a selection of pictures from a web server as one zip, without a
 temporary file. Of the Haskell packages I looked at, only
-[`zip-stream`](https://hackage.haskell.org/package/zip-stream) can do that:
-[`zip`](https://hackage.haskell.org/package/zip) writes to a file, and
-[`zip-archive`](https://hackage.haskell.org/package/zip-archive) builds the
-archive in memory.
+[`zip-stream`](https://hackage.haskell.org/package/zip-stream) does that out of
+the box:
+
+- [`zip`](https://hackage.haskell.org/package/zip) writes to a file.
+- [`zip-archive`](https://hackage.haskell.org/package/zip-archive) builds the
+  archive in memory.
+- [`libarchive`](https://hackage.haskell.org/package/libarchive) binds the C
+  library of the same name, which can stream a zip. But the package's own
+  functions for writing need each file in memory as a whole, so streaming large
+  files means working with the C functions directly. It is a good choice for
+  reading archives, or for other formats.
 
 `zip-stream` works, and it does more: it also compresses, and reads zips. Use it
 if you need either, or single files of 4 GB or more. `zip-writer` is for the
