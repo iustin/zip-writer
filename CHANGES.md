@@ -1,4 +1,6 @@
-## Unreleased changes
+## Version 0.1.0.0
+
+*released Fri, 25 Dec 2026*
 
 Initial version of `zip-writer`:
 
